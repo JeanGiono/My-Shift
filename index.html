@@ -151,7 +151,10 @@ const $=id=>document.getElementById(id);
 const selected=new Set();
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function daysTo(d){if(!d)return null;const t=new Date();t.setHours(0,0,0,0);return Math.round((new Date(d+"T00:00:00")-t)/864e5);}
+function dueDate(doc){const cands=[["意見截止",doc.commentDue],["執行期限",doc.deadline]].filter(x=>x[1]);if(!cands.length)return null;cands.sort((a,b)=>a[1]<b[1]?-1:1);const past=cands.filter(x=>daysTo(x[1])<0);return past.length?past[0]:cands[0];}
+function effectiveStatus(doc){if(!doc.effective)return "";const n=daysTo(doc.effective);return n>0?n+" 天後生效":n===0?"今日生效":"已生效";}
 function keyDate(doc){const cands=[["意見截止",doc.commentDue],["執行期限",doc.deadline],["生效",doc.effective]].filter(x=>x[1]);if(!cands.length)return null;cands.sort((a,b)=>a[1]<b[1]?-1:1);const future=cands.filter(x=>daysTo(x[1])>=0);return future[0]||cands[cands.length-1];}
+function dueText(doc){const k=dueDate(doc);if(!k)return "";const n=daysTo(k[1]);return k[0]+" "+k[1]+"（"+(n<0?"逾期 "+(-n)+" 天":n===0?"今天到期":"剩 "+n+" 天")+"）";}
 function fillSelect(el,vals,all){el.innerHTML=(all?`<option value="">${all}</option>`:"")+vals.map(v=>`<option>${esc(v)}</option>`).join("");}
 function refreshFilters(){
   fillSelect($("fType"),TYPES,"全部類型");fillSelect($("fAuth"),AUTHS,"全部機關");fillSelect($("fStatus"),STATUSES,"全部審鑑狀態");
@@ -162,7 +165,7 @@ function render(){
   const q=$("q").value.trim().toLowerCase(),ft=$("fType").value,fa=$("fAuth").value,fata=$("fAta").value,fs=$("fStatus").value;
   const sorted=[...docs].sort((a,b)=>{const ka=keyDate(a),kb=keyDate(b);if(!ka)return 1;if(!kb)return -1;return ka[1]<kb[1]?-1:1;});
   const pending=docs.filter(d=>d.reviewStatus==="待審鑑"||d.reviewStatus==="審鑑中").length;
-  let soon=0,over=0;docs.forEach(d=>{const k=keyDate(d);if(!k)return;const n=daysTo(k[1]);if(n<0)over++;else if(n<=7)soon++;});
+  let soon=0,over=0;docs.forEach(d=>{const k=dueDate(d);if(!k)return;const n=daysTo(k[1]);if(n<0)over++;else if(n<=7)soon++;});
   $("stats").innerHTML=`<div class="stat"><b>${docs.length}</b><span>收藏文件</span></div>
   <div class="stat warn"><b>${pending}</b><span>待審鑑</span></div>
   <div class="stat warn"><b>${soon}</b><span>7 天內到期</span></div>
@@ -180,9 +183,10 @@ el.querySelector(".edit").onclick=()=>openEdit(d);
   });
 }
 function docHtml(d){
-  const k=keyDate(d),n=k?daysTo(k[1]):null;
+  const k=dueDate(d),n=k?daysTo(k[1]):null;
   const cls=n===null?"":n<0?"overdue":n<=7?"soon":"";
-  const count=n===null?"":`<span class="count ${n<0?"bad":n<=7?"warn":"ok"}">${k[0]} ${k[1]}（${n<0?"逾期 "+(-n)+" 天":n===0?"今天":"剩 "+n+" 天"}）</span>`;
+  const eff=effectiveStatus(d);
+  const count=(eff?`<span class="count ok">生效 ${esc(d.effective)}（${eff}）</span> `:"")+(n===null?"":`<span class="count ${n<0?"bad":n<=7?"warn":"ok"}">${dueText(d)}</span>`);
   const done=CHECKS.filter(c=>d.checks&&d.checks[c[0]]).length;
   return `<div class="doc ${cls}" data-id="${esc(d.id)}">
   <h3><label title="勾選加入批次報告"><input type="checkbox" class="sel" ${selected.has(d.id)?"checked":""}></label> ${esc(d.code)} <span class="badge">${esc(d.type)}</span><span class="badge">${esc(d.auth)}</span>${d.ata?`<span class="badge">ATA ${esc(d.ata)}</span>`:""}
@@ -221,7 +225,6 @@ $("exportCsv").onclick=()=>{
   download("adsb-library.csv",csv,"text/csv");
 };
 function reportText(d){
-const k=keyDate(d),n=k?daysTo(k[1]):null;
 const lines=[
 "\u3010技令審鑑報告\u3011",
 "編號："+d.code+"（"+d.type+"／"+d.auth+(d.ata?"／ATA "+d.ata:"")+"）",
@@ -230,11 +233,11 @@ const lines=[
 "適用性判定："+d.applicability,
 "審鑑狀態："+d.reviewStatus
 ];
-if(d.effective)lines.push("生效日："+d.effective);
+if(d.effective)lines.push("生效日："+d.effective+"（"+effectiveStatus(d)+"）");
 if(d.commentDue)lines.push("意見截止日："+d.commentDue);
 if(d.deadline)lines.push("執行期限："+d.deadline);
 if(d.deadlineNote)lines.push("期限說明："+d.deadlineNote);
-if(k)lines.push("最近關鍵日期："+k[0]+" "+k[1]+"（"+(n<0?"逾期 "+(-n)+" 天":n===0?"今天":"剩 "+n+" 天")+"）");
+const dt=dueText(d);if(dt)lines.push("最近到期日："+dt);
 lines.push("審鑑子項目："+CHECKS.map(c=>((d.checks&&d.checks[c[0]])?"☑":"☐")+c[1]).join("、"));
 if(d.summary)lines.push("內容概述："+d.summary);
 if(d.url)lines.push("官方連結："+d.url);
