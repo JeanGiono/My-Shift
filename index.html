@@ -46,6 +46,8 @@ a{color:var(--accent)}
   <button class="ghost" id="importJsonBtn">匯入 JSON</button>
   <input type="file" id="importFile" accept=".json,application/json" hidden>
   <button class="ghost" id="exportCsv">匯出 CSV</button>
+<button class="ghost" id="batchReportBtn">批次報告（勾選）</button>
+<button class="ghost" id="pendingReportBtn">待審鑑彙總報告</button>
 </div>
 
 <div class="filters">
@@ -89,6 +91,17 @@ a{color:var(--accent)}
 </form>
 </dialog>
 
+<dialog id="reportDlg">
+<h2 id="reportTitle">審鑑報告</h2>
+<textarea id="reportText" rows="18" readonly style="width:100%"></textarea>
+<div class="row" style="margin-top:10px">
+<button id="copyReportBtn">複製到剪貼簿</button>
+<button class="ghost" id="downloadReportBtn">下載.txt</button>
+<button class="ghost" id="closeReportBtn">關閉</button>
+</div>
+<div class="sub" id="copyMsg"></div>
+</dialog>
+
 <script>
 "use strict";
 const TYPES=["AD","SB","AMOC","SL","PAD","RB","BSA","其他"];
@@ -102,12 +115,40 @@ const SEED=[
 {id:"seed2",code:"FAA AD 2026-23-04",type:"AD",auth:"FAA",ata:"22",applies:"737-600/-700/-700C/-800/-900",effective:"2026-12-07",commentDue:"2027-01-04",deadline:"",deadlineNote:"首次：BSA 發布起 250 FH／2 個月；後續每 750 FH／6 個月",subject:"A/T MONFD／spoiler 感測資料",summary:"依 Boeing BSA 737-BSA-22-001（2026-10-30），對 DFCS 執行重複性 Aileron 60.31 BITE Library Test，防止 spoiler 位置資料遺失/錯誤導致推力不對稱與非指令滾轉。",url:"https://www.govinfo.gov/content/pkg/FR-2026-11-20/html/2026-23697.htm",tags:"737NG,ATA22,BITE",reviewStatus:"待審鑑",applicability:"待確認",checks:{},reviewer:"",reviewDate:"",conclusion:""},
 {id:"seed3",code:"FAA AD 2026-22-14",type:"AD",auth:"FAA",ata:"72",applies:"全部 CFM56-7B",effective:"2026-12-29",commentDue:"",deadline:"",deadlineNote:"重複間隔 ≤1,600 FC",subject:"風扇葉片裂紋檢查",summary:"風扇葉片 dovetail 超音波檢查（SB 72-1033 R6）或渦電流檢查，取代 AD 2018-26-01；有裂紋指示換合格葉片。",url:"https://regulations.justia.com/regulations/fedreg/2026/11/24/2026-23860.html",tags:"CFM56-7B,fan blade",reviewStatus:"待審鑑",applicability:"待確認",checks:{},reviewer:"",reviewDate:"",conclusion:""},
 {id:"seed4",code:"EASA AD 2026-0233",type:"AD",auth:"EASA",ata:"72",applies:"CFM56-5B／CFM56-7B",effective:"2026-12-22",commentDue:"",deadline:"",deadlineNote:"-7B27A 系列 500 cycles；其餘 1,600 cycles",subject:"HPT 前封嚴檢查",summary:"組裝錯誤可能使 HPT 前封嚴與盤對位不良，封嚴可能脫出且無法包容；針對指定 P/N、S/N 檢查。",url:"",tags:"CFM56-7B,HPT",reviewStatus:"待審鑑",applicability:"待確認",checks:{},reviewer:"",reviewDate:"",conclusion:""},
-{id:"seed5",code:"EASA AD 2026-0225",type:"AD",auth:"EASA",ata:"72",applies:"全部 CFM56-7B",effective:"2026-12-08",commentDue:"",deadline:"",deadlineNote:"依 SB 72-1033 R6 重複 USI",subject:"風扇葉片檢查",summary:"取代 EASA AD 2019-0018；依 CFM56-7B SB 72-1033 R6 擴大超音波檢查範圍，偵測葉片根部疲勞裂紋。",url:"https://ad.easa.europa.eu/ad/2026-0225",tags:"CFM56-7B,fan blade",reviewStatus:"待審鑑",applicability:"待確認",checks:{},reviewer:"",reviewDate:"",conclusion:""}
+{id:"seed5",code:"EASA AD 2026-0225",type:"AD",auth:"EASA",ata:"72",applies:"全部 CFM56-7B",effective:"2026-12-08",commentDue:"",deadline:"",deadlineNote:"依 SB 72-1033 R6 重複 USI",subject:"風扇葉片檢查",summary:"取代 EASA AD 2019-0018；依 CFM56-7B SB 72-1033 R6 擴大超音波檢查範圍，偵測葉片根部疲勞裂紋。",url:"https://ad.easa.europa.eu/ad/2026-0225",tags:"CFM56-7B,fan blade",reviewStatus:"待審鑑",applicability:"待確認",checks:{},reviewer:"",reviewDate:"",conclusion:""},
+{id:"seed6",code:"B737-SB-26-1179",type:"SB",auth:"Boeing",ata:"26",applies:"737-200/-200C/-300/-400/-500",effective:"",commentDue:"",deadline:"",deadlineNote:"FAA 後續將發布相關 AD",subject:"貨艙 LRD 滅火瓶釋放頭洩漏檢查",summary:"（編號對應為推定，待確認）部分 737 先前更換滅火瓶參考的 AMM 程序未含正確洩漏檢查；釋放頭超標洩漏會縮短貨艙 Halon 有效持續濃度（3%）時間，火災時可能無法抑制復燃。本 SB 針對貨艙低釋放率滅火瓶（LRD）要求 Discharge Head Leak Check。FAA 後續會發布相關 AD。",url:"",tags:"ATA26,滅火瓶,推定對應",reviewStatus:"待審鑑",applicability:"待確認",checks:{},reviewer:"",reviewDate:"",conclusion:""},
+{id:"seed7",code:"B737-SB-53A1410 Rev.1/IN02",type:"SB",auth:"Boeing",ata:"53",applies:"737NG（移除 L/N 9104-99999）",effective:"",commentDue:"",deadline:"",deadlineNote:"依 FAA AD 2025-15-01 期限",subject:"機身 frame STA312/328/344 DVI+HFEC",summary:"STA 312 S-20R~S-23R、STA 328 S-19R~S-22R、STA 344 S-20R~S-23R 機身蒙皮詳細目視檢查（DVI）及高頻渦電流檢查（HFEC），確認潛在裂痕、避免失壓。Rev.1 納入 FAA AD 2025-15-01、移除生產線編號 9104–99999 新機適用範圍；IN 02 修正 Rev.1 誤植的 AMM 章節參考編號。AD 2025-15-01 依 SB Rev.0：STA 312/344 DVI，STA 312/328/344 HFEC。",url:"",tags:"ATA53,AD 2025-15-01",reviewStatus:"待審鑑",applicability:"待確認",checks:{},reviewer:"",reviewDate:"",conclusion:""},
+{id:"seed8",code:"CFM567B-SB-72-1093 Rev.3",type:"SB",auth:"CFM",ata:"72",applies:"CFM56-7B（特定發動機）",effective:"",commentDue:"",deadline:"",deadlineNote:"下次 shop visit",subject:"HPT Inner Stationary Seal 檢查/更換",summary:"（編號對應為推定，待確認）特定發動機 HPT Inner Stationary Seal 更換時未依正確修理程序，建議下次發動機 shop visit 時檢查或更換。Rev.3 修訂 Planning Information、Material Information、Appendix。",url:"",tags:"CFM56-7B,HPT,推定對應",reviewStatus:"待審鑑",applicability:"待確認",checks:{},reviewer:"",reviewDate:"",conclusion:""},
+{id:"seed9",code:"CFM567B-SB-72-1095 Rev.3",type:"SB",auth:"CFM",ata:"72",applies:"CFM56-7B",effective:"",commentDue:"",deadline:"",deadlineNote:"",subject:"LPT 轉軸自鎖螺帽 650-784-089-0",summary:"（編號對應為推定，待確認）介紹 LPT 轉軸上的自鎖螺帽 650-784-089-0，新螺帽較易於製造。Rev.3 取消限制分發狀態，開放供客戶執行應用。",url:"",tags:"CFM56-7B,LPT,推定對應",reviewStatus:"待審鑑",applicability:"待確認",checks:{},reviewer:"",reviewDate:"",conclusion:""},
+{id:"seed10",code:"CFM567B-SB-73-0216 Rev.3",type:"SB",auth:"CFM",ata:"73",applies:"CFM56-7B",effective:"",commentDue:"",deadline:"",deadlineNote:"EEC 翻修門檻 30,000 HRS 或 15,000 CYCLES",subject:"EEC 翻修門檻與工作範圍",summary:"（編號對應為推定，待確認）提供建議 EEC 翻修門檻：30,000 HRS 或 15,000 CYCLES 及翻修工作範圍。Rev.3 修訂 EEC 翻修門檻。",url:"",tags:"CFM56-7B,EEC,推定對應",reviewStatus:"待審鑑",applicability:"待確認",checks:{},reviewer:"",reviewDate:"",conclusion:""},
+{id:"seed11",code:"CFM567B-SB-73-0243",type:"SB",auth:"CFM",ata:"73",applies:"CFM56-7B",effective:"",commentDue:"",deadline:"",deadlineNote:"",subject:"ECU 主機板 MN7 IC 換型轉換",summary:"（編號對應為推定，待確認）ECU 主機板 IC MN7 P/N 392-212-901-0 換成 392-284-601-0 時，將主機板 262580076-0101 轉換到 262580076-1101 的程序；新 MN7 使舊構型主機板必要時可被修理。",url:"",tags:"CFM56-7B,ECU,推定對應",reviewStatus:"待審鑑",applicability:"待確認",checks:{},reviewer:"",reviewDate:"",conclusion:""},
+{id:"seed12",code:"CFM567B-SB-79-0001 Rev.15",type:"SB",auth:"CFM",ata:"79",applies:"CFM56-7B",effective:"",commentDue:"",deadline:"",deadlineNote:"",subject:"核可滑油油品",summary:"CFM56-7B 核可使用的滑油油品。Rev.15：油品由 Turbonycoil 600 轉換到 Eastman Turbo Oil 2197（ETO2197）或反向更換時，刪除所需滑油分析。",url:"",tags:"CFM56-7B,滑油",reviewStatus:"待審鑑",applicability:"待確認",checks:{},reviewer:"",reviewDate:"",conclusion:""},
+{id:"seed13",code:"B737-AMOC-522-26-00145A",type:"AMOC",auth:"FAA",ata:"52",applies:"B737NG",effective:"",commentDue:"",deadline:"",deadlineNote:"",subject:"RB 737-52A1184 作為 AD 2018-26-06 AMOC",summary:"（編號對應為推定，待確認）FAA AD 2018-26-06 要求依 Boeing SB 737-52-1170 執行 B737NG MLG Center Door 固定機構檢查及改裝；後續仍發現鬆動或掉落，Boeing 發布 RB 737-52A1184 增加檢查、必要修理、改裝及定期翻修，涵蓋既有 AD 檢查及改正，核准作為 AD 2018-26-06 的替代符合方式（AMOC）。",url:"",tags:"ATA52,AD 2018-26-06,推定對應",reviewStatus:"待審鑑",applicability:"待確認",checks:{},reviewer:"",reviewDate:"",conclusion:""},
+{id:"seed14",code:"B737-AMOC-522-26-00283",type:"AMOC",auth:"FAA",ata:"",applies:"B737NG",effective:"",commentDue:"",deadline:"",deadlineNote:"",subject:"適航性限制文件替代 AD 2013-19-23 結構檢查",summary:"Global AMOC：核准將 2026 年 4 月修訂版 Boeing 適航性限制文件（D626A001-9-01）納入維護計畫，以替代 AD 2013-19-23 中指定的舊版結構檢查要求。",url:"",tags:"AD 2013-19-23,Global AMOC",reviewStatus:"待審鑑",applicability:"待確認",checks:{},reviewer:"",reviewDate:"",conclusion:""},
+{id:"seed15",code:"B737-AMOC-525-26-00189",type:"AMOC",auth:"FAA",ata:"",applies:"B737NG",effective:"",commentDue:"",deadline:"",deadlineNote:"AD 2018-20-13 部分條款期限 8 年延至 10 年",subject:"AD 2018-20-13 符合期限延長",summary:"Global AMOC：核准延長 FAA AD 2018-20-13 中部分條款的符合期限，將原本的 8 年期限延展至 10 年。",url:"",tags:"AD 2018-20-13,Global AMOC",reviewStatus:"待審鑑",applicability:"待確認",checks:{},reviewer:"",reviewDate:"",conclusion:""},
+{id:"seed16",code:"B737-SB-52A1184",type:"RB",auth:"Boeing",ata:"52",applies:"B737NG",effective:"",commentDue:"",deadline:"",deadlineNote:"重複檢查及定期翻修；FAA 後續將發布相關 AD",subject:"MLG Center Door Retention Clip 檢查",summary:"B737NG MLG Center Door 曾因固定螺栓鬆動於飛行中脫落，Boeing 導入 Partial Retention 及 Fully Captured Bolt Retention Clip 後仍發現鬆動或掉落。本 RB 要求檢查 Retention Clip 及艙門固定狀況，導入重複檢查及定期翻修，降低艙門脫落、飛操面損壞甚至失控風險。FAA 後續會發布相關 AD。關聯：AMOC-522-26-00145A。",url:"",tags:"ATA52,MLG door",reviewStatus:"待審鑑",applicability:"待確認",checks:{},reviewer:"",reviewDate:"",conclusion:""},
+{id:"seed17",code:"B737-SL-55-037 Rev D",type:"SL",auth:"Boeing",ata:"55",applies:"B737NG",effective:"",commentDue:"",deadline:"",deadlineNote:"",subject:"升降舵 Hi-Lok 裂開",summary:"多家 MRO 提報左右升降舵上下蒙皮及升降舵配重組件 Bay #1–#5 可能有 Hi-Lok 裂開，製造廠熱處理過程瑕疵。Rev D 修訂 References、Suggested Operator Action、Estimated Labor Hours。",url:"",tags:"ATA55,elevator",reviewStatus:"待審鑑",applicability:"待確認",checks:{},reviewer:"",reviewDate:"",conclusion:""},
+{id:"seed18",code:"EASA-PAD-26-091",type:"PAD",auth:"EASA",ata:"72",applies:"全部 CFM56-7B",effective:"",commentDue:"",deadline:"",deadlineNote:"已成 EASA AD 2026-0225（生效 2026-12-08）",subject:"風扇葉片 USI（PAD 草稿）",summary:"Proposed AD 草稿，將取代 EASA AD 2019-0018：緣起 737-700/CFM56-7B 非包容性失效，根因為 FAN BLADE 根部疲勞裂紋；依 CFM56-7B SB 72-1033 R6 擴大超音波檢查範圍。關聯：已發布為 EASA AD 2026-0225。",url:"",tags:"CFM56-7B,fan blade,關聯 AD 2026-0225",reviewStatus:"待審鑑",applicability:"待確認",checks:{},reviewer:"",reviewDate:"",conclusion:""}
 ];
 let docs=load();
-function load(){try{const raw=localStorage.getItem(KEY);if(raw)return JSON.parse(raw);}catch(e){}return JSON.parse(JSON.stringify(SEED));}
+function normCode(c){return String(c||"").trim().toUpperCase();}
+function load(){
+let stored=null;try{const raw=localStorage.getItem(KEY);if(raw)stored=JSON.parse(raw);}catch(e){}
+if(!Array.isArray(stored))return JSON.parse(JSON.stringify(SEED));
+let offered=[];try{offered=JSON.parse(localStorage.getItem(KEY+"-seeded")||"[]");}catch(e){}
+const byCode=new Map(stored.map(d=>[normCode(d.code),d]));
+SEED.forEach(sd=>{
+const ex=byCode.get(normCode(sd.code));
+if(ex){Object.keys(sd).forEach(k=>{if(k!=="id"&&k!=="checks"&&(ex[k]===""||ex[k]==null)&&sd[k])ex[k]=sd[k];});}
+else if(!offered.includes(normCode(sd.code))){stored.push(JSON.parse(JSON.stringify(sd)));}
+});
+try{localStorage.setItem(KEY+"-seeded",JSON.stringify([...new Set([...offered,...SEED.map(s=>normCode(s.code))])]));
+localStorage.setItem(KEY,JSON.stringify(stored));}catch(e){}
+return stored;
+}
 function save(){localStorage.setItem(KEY,JSON.stringify(docs));}
 const $=id=>document.getElementById(id);
+const selected=new Set();
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function daysTo(d){if(!d)return null;const t=new Date();t.setHours(0,0,0,0);return Math.round((new Date(d+"T00:00:00")-t)/864e5);}
 function keyDate(doc){const cands=[["意見截止",doc.commentDue],["執行期限",doc.deadline],["生效",doc.effective]].filter(x=>x[1]);if(!cands.length)return null;cands.sort((a,b)=>a[1]<b[1]?-1:1);const future=cands.filter(x=>daysTo(x[1])>=0);return future[0]||cands[cands.length-1];}
@@ -131,7 +172,9 @@ function render(){
   shown.forEach(d=>{
     const el=document.querySelector(`[data-id="${d.id}"]`);
     el.querySelector(".toggle").onclick=()=>el.classList.toggle("open");
-    el.querySelector(".edit").onclick=()=>openEdit(d);
+    el.querySelector(".sel").onchange=e=>{e.target.checked?selected.add(d.id):selected.delete(d.id);};
+el.querySelector(".report").onclick=()=>showReport("審鑑報告："+d.code,reportText(d));
+el.querySelector(".edit").onclick=()=>openEdit(d);
     el.querySelector(".del").onclick=()=>{if(confirm("刪除 "+d.code+"？")){docs=docs.filter(x=>x.id!==d.id);save();refreshFilters();render();}};
     el.querySelectorAll(".checks input").forEach(cb=>cb.onchange=()=>{d.checks=d.checks||{};d.checks[cb.dataset.k]=cb.checked;save();render();});
   });
@@ -142,11 +185,11 @@ function docHtml(d){
   const count=n===null?"":`<span class="count ${n<0?"bad":n<=7?"warn":"ok"}">${k[0]} ${k[1]}（${n<0?"逾期 "+(-n)+" 天":n===0?"今天":"剩 "+n+" 天"}）</span>`;
   const done=CHECKS.filter(c=>d.checks&&d.checks[c[0]]).length;
   return `<div class="doc ${cls}" data-id="${esc(d.id)}">
-  <h3>${esc(d.code)} <span class="badge">${esc(d.type)}</span><span class="badge">${esc(d.auth)}</span>${d.ata?`<span class="badge">ATA ${esc(d.ata)}</span>`:""}
+  <h3><label title="勾選加入批次報告"><input type="checkbox" class="sel" ${selected.has(d.id)?"checked":""}></label> ${esc(d.code)} <span class="badge">${esc(d.type)}</span><span class="badge">${esc(d.auth)}</span>${d.ata?`<span class="badge">ATA ${esc(d.ata)}</span>`:""}
   <span class="badge ${d.reviewStatus==="已審鑑"?"ok":d.reviewStatus==="不適用"?"":"warn"}">${esc(d.reviewStatus)}</span>
   <span class="badge ${d.applicability==="適用"?"warn":d.applicability==="不適用"?"ok":""}">適用性：${esc(d.applicability)}</span></h3>
   <div class="meta">${esc(d.subject)}<br>適用：${esc(d.applies)||"—"}${d.effective?"｜生效 "+esc(d.effective):""}${d.commentDue?"｜意見截止 "+esc(d.commentDue):""}<br>${count}${d.deadlineNote?"｜"+esc(d.deadlineNote):""}｜審鑑子項目 ${done}/${CHECKS.length}</div>
-  <div class="row"><button class="ghost toggle">詳細／審鑑</button><button class="ghost edit">編輯</button><button class="danger del">刪除</button></div>
+  <div class="row"><button class="ghost toggle">詳細／審鑑</button><button class="ghost report">產生報告</button><button class="ghost edit">編輯</button><button class="danger del">刪除</button></div>
   <div class="detail">${esc(d.summary)}${d.url?`\n<a href="${esc(d.url)}" target="_blank" rel="noopener">官方連結</a>`:""}${d.tags?`\n標籤：${esc(d.tags)}`:""}
   <div class="checks"><b>審鑑子項目</b>${CHECKS.map(c=>`<label><input type="checkbox" data-k="${c[0]}" ${d.checks&&d.checks[c[0]]?"checked":""}>${c[1]}</label>`).join("")}</div>
   ${d.reviewer||d.reviewDate?`審鑑人：${esc(d.reviewer)} ${esc(d.reviewDate)}\n`:""}${d.conclusion?"結論："+esc(d.conclusion):""}</div></div>`;
@@ -177,6 +220,57 @@ $("exportCsv").onclick=()=>{
   const csv="\ufeff"+cols.join(",")+"\n"+docs.map(d=>cols.map(c=>'"'+String(d[c]??"").replace(/"/g,'""')+'"').join(",")).join("\n");
   download("adsb-library.csv",csv,"text/csv");
 };
+function reportText(d){
+const k=keyDate(d),n=k?daysTo(k[1]):null;
+const lines=[
+"\u3010技令審鑑報告\u3011",
+"編號："+d.code+"（"+d.type+"／"+d.auth+(d.ata?"／ATA "+d.ata:"")+"）",
+"主題："+(d.subject||"—"),
+"適用機型／引擎："+(d.applies||"—"),
+"適用性判定："+d.applicability,
+"審鑑狀態："+d.reviewStatus
+];
+if(d.effective)lines.push("生效日："+d.effective);
+if(d.commentDue)lines.push("意見截止日："+d.commentDue);
+if(d.deadline)lines.push("執行期限："+d.deadline);
+if(d.deadlineNote)lines.push("期限說明："+d.deadlineNote);
+if(k)lines.push("最近關鍵日期："+k[0]+" "+k[1]+"（"+(n<0?"逾期 "+(-n)+" 天":n===0?"今天":"剩 "+n+" 天")+"）");
+lines.push("審鑑子項目："+CHECKS.map(c=>((d.checks&&d.checks[c[0]])?"☑":"☐")+c[1]).join("、"));
+if(d.summary)lines.push("內容概述："+d.summary);
+if(d.url)lines.push("官方連結："+d.url);
+lines.push("審鑑人："+(d.reviewer||"—")+"　審鑑日期："+(d.reviewDate||"—"));
+lines.push("結論："+(d.conclusion||"—"));
+return lines.join("\n");
+}
+function batchText(list,title){
+const today=new Date().toISOString().slice(0,10);
+const byStatus={},byApplic={};
+list.forEach(d=>{byStatus[d.reviewStatus]=(byStatus[d.reviewStatus]||0)+1;byApplic[d.applicability]=(byApplic[d.applicability]||0)+1;});
+const head=[title+"（"+today+"）","共 "+list.length+" 份｜審鑑狀態："+Object.entries(byStatus).map(x=>x[0]+" "+x[1]).join("、")+"｜適用性："+Object.entries(byApplic).map(x=>x[0]+" "+x[1]).join("、"),""];
+return head.join("\n")+list.map(reportText).join("\n\n"+"-".repeat(40)+"\n\n");
+}
+function showReport(title,text){
+$("reportTitle").textContent=title;$("reportText").value=text;$("copyMsg").textContent="";
+$("reportDlg").showModal();
+}
+$("batchReportBtn").onclick=()=>{
+const list=docs.filter(d=>selected.has(d.id));
+if(!list.length){alert("先勾選要納入批次報告的文件（標題前的核取方塊）。");return;}
+showReport("批次審鑑報告（"+list.length+" 份）",batchText(list,"\u3010批次技令審鑑報告\u3011"));
+};
+$("pendingReportBtn").onclick=()=>{
+const list=docs.filter(d=>d.reviewStatus==="待審鑑"||d.reviewStatus==="審鑑中")
+.sort((a,b)=>{const ka=keyDate(a),kb=keyDate(b);if(!ka)return 1;if(!kb)return -1;return ka[1]<kb[1]?-1:1;});
+if(!list.length){alert("目前沒有待審鑑文件。");return;}
+showReport("待審鑑彙總報告（"+list.length+" 份）",batchText(list,"\u3010待審鑑技令彙總報告\u3011"));
+};
+$("copyReportBtn").onclick=async()=>{
+const t=$("reportText").value;
+try{await navigator.clipboard.writeText(t);$("copyMsg").textContent="已複製到剪貼簿。";}
+catch(e){$("reportText").select();document.execCommand("copy");$("copyMsg").textContent="已複製到剪貼簿。";}
+};
+$("downloadReportBtn").onclick=()=>download("審鑑報告.txt",$("reportText").value,"text/plain");
+$("closeReportBtn").onclick=()=>$("reportDlg").close();
 refreshFilters();render();
 </script>
 </body>
